@@ -59,6 +59,36 @@ class TestFakePopen(testtools.TestCase, TestWithFixtures):
         proc = fixture(["foo"])
         self.assertEqual("stdout", proc.stdout)
 
+    def test_communicate_universal_newlines(self):
+        def get_info(args):
+            return {
+                "stdout": io.BytesIO(b"one\r\ntwo\r"),
+                "stderr": io.BytesIO(b"error\r\n"),
+            }
+
+        fixture = self.useFixture(FakePopen(get_info))
+        proc = fixture(["foo"], universal_newlines=True)
+        self.assertEqual(("one\ntwo\n", "error\n"), proc.communicate())
+
+    def test_communicate_text_mode(self):
+        fixture = self.useFixture(
+            FakePopen(lambda args: {"stdout": io.BytesIO(b"one\r\n")})
+        )
+        self.assertEqual(("one\n", ""), fixture(["foo"], text=True).communicate())
+
+    def test_communicate_with_encoding_and_errors(self):
+        fixture = self.useFixture(
+            FakePopen(lambda args: {"stdout": io.BytesIO(b"caf\xe9\r\n")})
+        )
+        self.assertEqual(
+            ("caf\N{LATIN SMALL LETTER E WITH ACUTE}\n", ""),
+            fixture(["foo"], encoding="latin-1").communicate(),
+        )
+        self.assertEqual(
+            ("caf\n", ""),
+            fixture(["foo"], encoding="ascii", errors="ignore").communicate(),
+        )
+
     def test_handles_all_Popen_args(self):
         all_args = dict(
             args="args",

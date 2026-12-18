@@ -20,6 +20,7 @@ __all__ = [
     "PopenFixture",
 ]
 
+import locale
 import random
 import subprocess
 import sys
@@ -75,15 +76,22 @@ class FakeProcess:
         self.returncode = self._returncode
         if self.stdin and input:
             self.stdin.write(input)
-        if self.stdout:
-            out = self.stdout.getvalue()
-        else:
-            out = ""
-        if self.stderr:
-            err = self.stderr.getvalue()
-        else:
-            err = ""
-        return out, err
+        return self._read_output(self.stdout), self._read_output(self.stderr)
+
+    def _read_output(self, stream: Any) -> Any:
+        output = stream.getvalue() if stream else ""
+        if isinstance(output, bytes) and any(
+            self._args.get(key)
+            for key in ("text", "universal_newlines", "encoding", "errors")
+        ):
+            encoding = self._args.get("encoding") or locale.getpreferredencoding(False)
+            errors = self._args.get("errors") or "strict"
+            return (
+                output.decode(encoding, errors)
+                .replace("\r\n", "\n")
+                .replace("\r", "\n")
+            )
+        return output
 
     def __enter__(self) -> Self:
         return self
